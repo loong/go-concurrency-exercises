@@ -10,6 +10,7 @@ package main
 
 import (
 	"container/list"
+	"sync"
 	"testing"
 )
 
@@ -32,6 +33,9 @@ type KeyStoreCache struct {
 	cache map[string]*list.Element
 	pages list.List
 	load  func(string) string
+
+	cMutex sync.RWMutex
+	pMutex sync.RWMutex
 }
 
 // New creates a new KeyStoreCache
@@ -44,6 +48,20 @@ func New(load KeyStoreCacheLoader) *KeyStoreCache {
 
 // Get gets the key from cache, loads it from the source if needed
 func (k *KeyStoreCache) Get(key string) string {
+	k.cMutex.RLock()
+	if e, ok := k.cache[key]; ok {
+		k.pMutex.Lock()
+		k.pages.MoveToFront(e)
+		k.pMutex.Unlock()
+		k.cMutex.RUnlock()
+		return e.Value.(page).Value
+	}
+	k.cMutex.RUnlock()
+
+	k.cMutex.Lock()
+	k.pMutex.Lock()
+	defer k.pMutex.Unlock()
+	defer k.cMutex.Unlock()
 	if e, ok := k.cache[key]; ok {
 		k.pages.MoveToFront(e)
 		return e.Value.(page).Value

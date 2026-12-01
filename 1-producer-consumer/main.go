@@ -13,14 +13,14 @@ import (
 	"time"
 )
 
-func producer(stream Stream) (tweets []*Tweet) {
+func producer(stream Stream, tc chan<- *Tweet) {
+	defer close(tc)
 	for {
 		tweet, err := stream.Next()
 		if err == ErrEOF {
-			return tweets
+			return
 		}
-
-		tweets = append(tweets, tweet)
+		tc <- tweet
 	}
 }
 
@@ -38,11 +38,18 @@ func main() {
 	start := time.Now()
 	stream := GetMockStream()
 
+	tweetChan := make(chan *Tweet, 10)
 	// Producer
-	tweets := producer(stream)
+	go producer(stream, tweetChan)
 
+	//wg := sync.WaitGroup{}
 	// Consumer
-	consumer(tweets)
+	for tweet := range tweetChan {
+		consumer([]*Tweet{tweet})
+	}
+
+	//consumer(tweets)
+	//wg.Wait()
 
 	fmt.Printf("Process took %s\n", time.Since(start))
 }

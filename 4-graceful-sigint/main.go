@@ -13,9 +13,28 @@
 
 package main
 
+import (
+	"os"
+	"os/signal"
+	"syscall"
+)
+
 func main() {
 	// Create a process
 	proc := MockProcess{}
+
+	go func() {
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, syscall.SIGINT)
+		for {
+			select {
+			case <-sig:
+				signal.Stop(sig)
+				proc.Stop()
+				return
+			}
+		}
+	}()
 
 	// Run the process (blocking)
 	proc.Run()
